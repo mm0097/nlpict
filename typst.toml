@@ -1,6 +1,6 @@
 [package]
 name = "nlpict"
-version = "0.1.0"
+version = "0.2.0"
 entrypoint = "lib.typ"
 authors = ["Jan Michel"]
 license = "MIT"
@@ -9,4 +9,4 @@ keywords = ["nlp", "tokenization", "annotations", "dependencies", "word2vec", "a
 categories = ["visualization"]
 disciplines = ["computer-science", "linguistics", "education"]
 compiler = "0.15.0"
-exclude = ["/tests/", "/scripts/", "/build/", "/docs/", "/examples/", "Makefile"]
+exclude = ["/tests/", "/scripts/", "/build/", "/docs/"]

@@ -43,8 +43,8 @@
 
 #let row-values(values, digits) = values.map(x => value-label(x, digits: digits).body).join(($,$).body)
 
-#let gru-scene(data: none, stage: "result", digits: 3, gate-fill: white,
-  operation-fill: white, cell-fill: rgb("f6f5fb")) = {
+#let gru-scene(data: none, stage: "result", digits: 3, gate-fill: auto,
+  operation-fill: auto, cell-fill: auto) = {
   let stages = ("gates", "candidate", "result")
   assert(stage in stages, message: "nlpict: GRU stage must be gates, candidate, or result")
   let level = stages.position(s => s == stage)
@@ -59,16 +59,16 @@
   let position(p) = (p.at(0) * sx, p.at(1))
   let value-width = calc.max(1.6, h * 0.95)
   let label(id, body, at, tags: ()) = node(id, body, at: position(at), shape: "none", tags: tags)
-  let gate(id, body, at, tags: (), width: 2.1) = node(id, body, at: position(at),
-    shape: "rect", size: (width, 0.85), fill: gate-fill, tags: tags)
-  let op(id, body, at, tags: ()) = node(id, body, at: position(at), size: (0.6, 0.6), fill: operation-fill, tags: tags)
-  let junction(id, at, tags: ()) = node(id, [], at: position(at), size: (0.09, 0.09), fill: rgb("333333"), tags: tags)
+  let gate(id, body, at, tags: (), width: 2.1, role: "gate") = node(id, body, at: position(at),
+    shape: "rect", size: (width, 0.85), fill: gate-fill, role: role, tags: tags)
+  let op(id, body, at, tags: ()) = node(id, body, at: position(at), size: (0.6, 0.6), fill: operation-fill, role: "operator", tags: tags)
+  let junction(id, at, tags: ()) = node(id, [], at: position(at), size: (0.09, 0.09), role: "junction", tags: tags)
   let values(id, symbol, key, at, tags: ()) = {
     let body = symbol
     if data != none { let entries = row-values(data.at(key), digits); body = $(#entries)$ }
     scene(nodes: (
-      (..node(id, body, at: position(at), shape: "rect", size: (value-width, 0.7), fill: none,
-        tags: (..tags, ..if data == none { () } else { ("answers",) })), auto-width: data != none),
+      (..node(id, body, at: position(at), shape: "rect", size: (value-width, 0.7), role: "representation",
+        tags: (..tags, ..if data == none { () } else { ("answers",) })), auto-width: auto),
       (..label(id + "/title", symbol, (at.at(0), at.at(1) + 0.8), tags: tags), visible: data != none),
     ))
   }
@@ -95,13 +95,13 @@
       label("carry-input", previous, (12.6, 9), tags: ("inputs", "blend")),
       gate("update-gate", $sigma(a_z + b_z)$, (2.5, 7), tags: ("update-path",)),
       gate("reset-gate", $sigma(a_r + b_r)$, (2.5, 4), tags: ("reset-path",)),
-      gate("hidden-affine", $b_n$, (2.5, 1), tags: ("candidate-path", "reset-path")),
-      gate("input-affine", $a_n$, (2.5, -1), tags: ("candidate-path",)),
+      gate("hidden-affine", role: "projection", $b_n$, (2.5, 1), tags: ("candidate-path", "reset-path")),
+      gate("input-affine", role: "projection", $a_n$, (2.5, -1), tags: ("candidate-path",)),
       op("reset-product", $times$, (5, 1), tags: ("reset-path", "candidate-path")),
       op("candidate-add", $+$, (7, 1), tags: ("candidate-path",)),
-      gate("candidate-tanh", $tanh$, (8.4, 1), tags: ("candidate-path",), width: 1),
+      gate("candidate-tanh", role: "activation", $tanh$, (8.4, 1), tags: ("candidate-path",), width: 1),
       junction("update-branch", (9, 7), tags: ("update-path", "blend")),
-      gate("complement", $1-z_t$, (9, 4), tags: ("update-path", "blend"), width: 1.6),
+      gate("complement", role: "operator", $1-z_t$, (9, 4), tags: ("update-path", "blend"), width: 1.6),
       op("retain", $times$, (12.6, 7), tags: ("update-path", "blend")),
       op("propose", $times$, (12.6, 1), tags: ("update-path", "blend")),
       op("mix", $+$, (14.5, 4), tags: ("blend",)),
@@ -130,7 +130,7 @@
       transition("retain", "mix", id: "blend/retained", tags: ("blend",)),
       transition("propose", "mix", id: "blend/proposed", tags: ("blend",)),
       transition("mix", "result", id: "blend/output", tags: ("blend",)),
-    ), enclosures: (enclosure(position((-1.7, -1.8)), position((15.2, 8.2)), fill: cell-fill),)),
+    ), enclosures: (enclosure(position((-1.7, -1.8)), position((15.2, 8.2)), fill: cell-fill, role: "enclosure"),)),
   )
   let candidate-ids = ("previous", "input", "hidden-affine", "input-affine", "reset-product", "candidate-add", "candidate-tanh", "candidate", "candidate/title", "formula/candidate")
   let blend-ids = ("carry-input", "update-branch", "complement", "retain", "propose", "mix", "result", "result/title", "formula/blend")
@@ -143,7 +143,7 @@
   (..result, nodes: nodes, edges: edges, data: data)
 }
 
-#let gru-cell(stage: "result", gate-fill: white, operation-fill: white, cell-fill: rgb("f6f5fb"), ..style) = {
+#let gru-cell(stage: "result", gate-fill: auto, operation-fill: auto, cell-fill: auto, ..style) = {
   render(gru-scene(stage: stage, gate-fill: gate-fill, operation-fill: operation-fill, cell-fill: cell-fill), ..style)
 }
 

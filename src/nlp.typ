@@ -18,7 +18,7 @@
     cell-size: (w, h), label: $e = x^T E$, digits: digits)
   let selected = str(data.index)
   let extra = scene(nodes: (
-    node("token", [#token], at: (0.45, 1.8), shape: "rect", size: (1.8, 0.7), fill: none),
+    node("token", [#token], at: (0.45, 1.8), shape: "rect", size: (1.8, 0.7), role: "token"),
     node("one-hot/dimensions", $x in {0, 1}^#(data.rows)$, shape: "none", at: (0.45, -data.rows * h - 0.7)),
     node("result/dimensions", $e in RR^#(data.dimensions)$, shape: "none",
       at: (result-x + data.dimensions * w / 2, result-y - h - 0.65)),
@@ -79,7 +79,7 @@
   let result = combine(..parts)
   result.nodes += (
     node("tokens/title", [Tokens], shape: "none", at: (0.8, 0.65)),
-    node("sum", $sum$, at: (sum-x, middle), size: (0.65, 0.65), tags: ("result-stage",)),
+    node("sum", $sum$, role: "operator", at: (sum-x, middle), size: (0.65, 0.65), tags: ("result-stage",)),
     node("score-formula", if scale == auto { $s_i = (q dot.op k_i) / sqrt(d_k)$ }
       else { $s_i = #scale (q dot.op k_i)$ }, shape: "none", at: (score-x + 0.45, 2.5)),
     node("weight-formula", $alpha = op("softmax")(s)$, shape: "none", at: (weight-x + 0.45, -height - 1.2)),
@@ -92,8 +92,8 @@
     let y = -i * stride - h / 2
     let label = if tokens == none { $t_#i$ } else { tokens.at(i) }
     result.nodes.push(node("tokens/" + str(i), label, shape: "rect", size: (1.6, 0.65),
-      at: (0.8, y), fill: none, tags: (item,)))
-    result.nodes.push(node("product/" + str(i), $times$, at: (contribution-x - 0.6, y),
+      at: (0.8, y), role: "token", tags: (item,)))
+    result.nodes.push(node("product/" + str(i), $times$, role: "operator", at: (contribution-x - 0.6, y),
       size: (0.5, 0.5), tags: (item, "result-stage")))
     edges += (
       transition("tokens/" + str(i), cell-id("keys", i, 0), id: "key/" + str(i), tags: (item,)),

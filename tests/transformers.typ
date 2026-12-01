@@ -1,5 +1,5 @@
 #import "../lib.typ": *
-#import "../src/core.typ": matches, edge-geometry, edge-label-at
+#import "../src/core.typ": matches, edge-geometry, edge-label-at, fit-columns
 #let near(a, b, tolerance: 0.0000001) = assert(calc.abs(a - b) < tolerance)
 #let matrix-near(a, b) = {
   assert.eq(a.len(), b.len())
@@ -98,6 +98,38 @@
 
 #set page(width: auto, height: auto)
 #context {
+  // Concatenation arrows touch whole-matrix borders even after unequal numeric
+  // columns grow. Their first segment exits horizontally before turning down.
+  let wide = (wq: identity, wk: identity, wv: ((1000, 0), (0, -0.00001)))
+  for part in (
+    multi-head-calculation-scene(identity, heads, identity),
+    multi-head-calculation-scene(identity, (wide, wide), ((1,), (0,), (0,), (1,)), digits: 5),
+  ) {
+    for unit in (7mm, 1cm) {
+      let fitted = fit-columns(part.nodes, part.edges, part.enclosures, unit)
+      let width = part.data.heads.first().result.first().len()
+      for h in range(part.data.heads.len()) {
+        let prefix = "head/" + str(h)
+        let edge = fitted.edges.find(e => e.from == prefix + "/out")
+        let from = fitted.nodes.find(n => n.id == edge.from)
+        let to = fitted.nodes.find(n => n.id == edge.to)
+        let source = fitted.nodes.filter(n => n.id.starts-with(prefix + "/row/"))
+        let target = fitted.nodes.filter(n => n.id.starts-with("concat/row/")
+          and h * width <= int(n.id.split("/").last())
+          and int(n.id.split("/").last()) < (h + 1) * width)
+        let left = calc.min(..target.map(n => n.at.at(0) - n.size.at(0) / 2))
+        let right = calc.max(..target.map(n => n.at.at(0) + n.size.at(0) / 2))
+        near(from.at.at(0), calc.max(..source.map(n => n.at.at(0) + n.size.at(0) / 2)))
+        near(to.at.at(0), (left + right) / 2)
+        near(to.at.at(1), calc.max(..target.map(n => n.at.at(1) + n.size.at(1) / 2)))
+        let geometry = edge-geometry(from, to, edge)
+        assert.eq(geometry.points.first(), from.at)
+        assert.eq(geometry.points.last(), to.at)
+        near(geometry.points.at(1).at(1), from.at.at(1))
+        assert(geometry.points.at(1).at(0) > from.at.at(0))
+      }
+    }
+  }
   let stable(part) = {
     let baseline = measure(render(part))
     for variant in (render(part, highlight: "answers", dim: true), render(part, blank: "answers")) {

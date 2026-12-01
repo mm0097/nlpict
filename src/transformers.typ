@@ -39,10 +39,10 @@
     let tags = (id, "sublayer/" + str(i))
     let part = scene(nodes: (
       anchor(id + "/input", (0, branch-y), tags: tags),
-      node(id + "/operation", block-label(operation, heads, kv, activation, dropout),
+      node(id + "/operation", role: if operation == "feed-forward" { "feed-forward" } else { "attention" }, block-label(operation, heads, kv, activation, dropout),
         at: (0, operation-y), shape: "rect", size: (4.8, if dropout { 1.9 } else { 1.6 }), tags: tags),
-      node(id + "/norm", norm-label, at: (0, norm-y), shape: "rect", size: (3.2, 0.7), tags: (..tags, "normalization")),
-      node(id + "/add", $+$, at: (0, sum-y), size: (0.65, 0.65), tags: (..tags, "residual")),
+      node(id + "/norm", role: "normalization", norm-label, at: (0, norm-y), shape: "rect", size: (3.2, 0.7), tags: (..tags, "normalization")),
+      node(id + "/add", role: "operator", $+$, at: (0, sum-y), size: (0.65, 0.65), tags: (..tags, "residual")),
       anchor(id + "/out", (0, base + 4.9), tags: tags),
     ), edges: (
       transition(previous, id + "/input", arrow: false, tags: tags),
@@ -55,7 +55,7 @@
     nodes += tagged(part, (), step: step).nodes
     edges += tagged(part, (), step: step).edges
     if operation == "cross-attention" {
-      nodes.push((..node("memory", $H_"enc"$, shape: "rect", size: (2.3, 0.8), at: (5.3, operation-y), tags: ("cross-attention", "memory")), step: 2))
+      nodes.push((..node("memory", role: "hidden-state", $H_"enc"$, shape: "rect", size: (2.3, 0.8), at: (5.3, operation-y), tags: ("cross-attention", "memory")), step: 2))
       edges.push((..transition("memory", id + "/operation", body: $K,V$, label-gap: 3pt, tags: ("cross-attention", "memory")), step: 2))
     }
     previous = id + "/out"
@@ -95,10 +95,10 @@
     let count = if tower == "encoder" { encoder-layers } else { decoder-layers }
     let input = if tower == "encoder" { [Source tokens] } else if kind == "encoder-decoder" { [Targets shifted right] } else { [Prompt / previous tokens] }
     nodes += (
-      node(id + "/tokens", input, at: (x, 0), shape: "rect", size: (4, 0.8), tags: (tower, "inputs")),
-      node(id + "/embedding", if norm == "post" and position == "sinusoidal" { $sqrt(d_"model") E$ } else { [Token embeddings] },
+      node(id + "/tokens", role: "token-block", input, at: (x, 0), shape: "rect", size: (4, 0.8), tags: (tower, "inputs")),
+      node(id + "/embedding", role: "embedding", if norm == "post" and position == "sinusoidal" { $sqrt(d_"model") E$ } else { [Token embeddings] },
         at: (x, 1.6), shape: "rect", size: (4, 0.8), tags: (tower, "embeddings")),
-      node(id + "/stack", if tower == "encoder" { [Encoder block \ #count layers] }
+      node(id + "/stack", role: "transformer-stack", if tower == "encoder" { [Encoder block \ #count layers] }
         else if kind == "encoder-decoder" { [Decoder block \ #count layers · cross-attention] }
         else { [Causal decoder block \ #count layers] }, at: (x, 5.2), shape: "rect", size: (4.5, 1.7), tags: (tower, "stack", "attention")),
       node(id + "/dimensions", $n times #model-size$, at: (x, 6.5), shape: "none", tags: (tower,)),
@@ -107,31 +107,31 @@
     let previous = id + "/embedding"
     if position in ("sinusoidal", "learned") {
       nodes += (
-        node(id + "/add-position", $+$, at: (x, 3.2), size: (0.65, 0.65), tags: (tower, "positions")),
-        node(id + "/position", if position == "learned" { [Learned positions] } else { [Sinusoidal positions] },
+        node(id + "/add-position", role: "operator", $+$, at: (x, 3.2), size: (0.65, 0.65), tags: (tower, "positions")),
+        node(id + "/position", role: "embedding", if position == "learned" { [Learned positions] } else { [Sinusoidal positions] },
           at: (x - 3.1, 3.2), shape: "rect", size: (2.7, 0.8), tags: (tower, "positions")),
       )
       edges += (transition(previous, id + "/add-position", tags: (tower, "positions")),
         transition(id + "/position", id + "/add-position", tags: (tower, "positions")))
       previous = id + "/add-position"
     } else if position == "rotary" {
-      nodes.push(node(id + "/position", [RoPE on Q/K \ inside each attention layer], at: (x - 3.7, 3.2), shape: "none", tags: (tower, "positions")))
+      nodes.push(node(id + "/position", role: "embedding", [RoPE on Q/K \ inside each attention layer], at: (x - 3.7, 3.2), shape: "none", tags: (tower, "positions")))
     }
     edges.push(transition(previous, id + "/stack", tags: (tower, "stack")))
     previous = id + "/stack"
     if norm == "pre" {
-      nodes.push(node(id + "/final-norm", if normalization == "layer" { [Final LayerNorm] } else { [Final RMSNorm] },
+      nodes.push(node(id + "/final-norm", role: "normalization", if normalization == "layer" { [Final LayerNorm] } else { [Final RMSNorm] },
         at: (x, 7.7), shape: "rect", size: (4, 0.7), tags: (tower, "normalization")))
       edges.push(transition(previous, id + "/final-norm", tags: (tower, "normalization")))
       previous = id + "/final-norm"
     }
     if tower == "encoder" {
-      nodes.push(node("memory", $H_"enc"$, at: (x, 9.3), shape: "none", tags: ("encoder", "memory")))
+      nodes.push(node("memory", role: "hidden-state", $H_"enc"$, at: (x, 9.3), shape: "none", tags: ("encoder", "memory")))
       edges.push(transition(previous, "memory", tags: ("encoder", "memory")))
     } else {
       nodes += (
-        node("lm-head", [Vocabulary projection], at: (x, 9.3), shape: "rect", size: (4, 0.8), tags: ("decoder", "lm-head")),
-        node("softmax", [Softmax], at: (x, 10.9), shape: "rect", size: (4, 0.8), tags: ("decoder", "lm-head")),
+        node("lm-head", role: "projection", [Vocabulary projection], at: (x, 9.3), shape: "rect", size: (4, 0.8), tags: ("decoder", "lm-head")),
+        node("softmax", role: "normalization", [Softmax], at: (x, 10.9), shape: "rect", size: (4, 0.8), tags: ("decoder", "lm-head")),
         node("predictions", [Next-token probabilities], at: (x, 12.5), shape: "none", tags: ("decoder", "lm-head")),
       )
       edges += (transition(previous, "lm-head", tags: ("decoder", "lm-head")),
@@ -158,17 +158,17 @@
   assert(activation in ("relu", "gelu", "silu"), message: "nlpict: activation must be relu, gelu, or silu")
   let nodes = (
     node("inputs", $X in RR^(n times #model-size)$, shape: "none", at: (0, 0)),
-    node("expand", $X W_1+b_1$, shape: "rect", size: (2.4, 0.9), at: (3.7, 0)),
-    node("activation", [#activation], shape: "rect", size: (2, 0.9), at: (7, if gated { -2.2 } else { 0 })),
-    node("project", $H W_2+b_2$, shape: "rect", size: (2.4, 0.9), at: (if gated { 13 } else { 10.3 }, 0)),
+    node("expand", role: "projection", $X W_1+b_1$, shape: "rect", size: (2.4, 0.9), at: (3.7, 0)),
+    node("activation", role: "activation", [#activation], shape: "rect", size: (2, 0.9), at: (7, if gated { -2.2 } else { 0 })),
+    node("project", role: "projection", $H W_2+b_2$, shape: "rect", size: (2.4, 0.9), at: (if gated { 13 } else { 10.3 }, 0)),
     node("result", $Y in RR^(n times #model-size)$, shape: "none", at: (if gated { 17 } else { 14 }, 0)),
     node("hidden-size", $d_"ff" = #hidden-size$, shape: "none", at: (5.3, 1.3)),
     node("shared", [The same weights are applied independently at every token position.], shape: "none", at: (7, -3.8)),
   )
   let edges = (transition("inputs", "expand"), transition("project", "result"))
   if gated {
-    nodes += (node("gate", $G=X W_g+b_g$, shape: "rect", size: (2.4, 0.9), at: (3.7, -2.2), tags: ("gate",)),
-      node("product", $times$, at: (9.5, 0), size: (0.65, 0.65), tags: ("gate",)))
+    nodes += (node("gate", role: "gate", $G=X W_g+b_g$, shape: "rect", size: (2.4, 0.9), at: (3.7, -2.2), tags: ("gate",)),
+      node("product", role: "operator", $times$, at: (9.5, 0), size: (0.65, 0.65), tags: ("gate",)))
     edges += (transition("inputs", "gate", tags: ("gate",)), transition("gate", "activation", tags: ("gate",)),
       transition("activation", "product", via: ((9.5, -2.2),), tags: ("gate",)),
       transition("expand", "product"), transition("product", "project"))
@@ -182,8 +182,8 @@
 
 #let residual-scene(body: $F(X)$) = scene(nodes: (
   node("inputs", $X$, shape: "none", at: (0, 0)), anchor("branch", (1.5, 0)),
-  node("sublayer", body, shape: "rect", at: (4, 0), size: (3, 1)),
-  node("add", $+$, at: (7, 0), size: (0.65, 0.65), tags: ("residual",)),
+  node("sublayer", role: "feed-forward", body, shape: "rect", at: (4, 0), size: (3, 1)),
+  node("add", role: "operator", $+$, at: (7, 0), size: (0.65, 0.65), tags: ("residual",)),
   node("result", $X+F(X)$, shape: "none", at: (9, 0)),
 ), edges: (
   transition("inputs", "branch", arrow: false), transition("branch", "sublayer"), transition("sublayer", "add"),

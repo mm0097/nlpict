@@ -22,7 +22,7 @@ def run(args, expected=None):
 
 def main():
     manifest = tomllib.loads((ROOT / "typst.toml").read_text())["package"]
-    assert manifest["name"] == "nlpict" and manifest["version"] == "0.1.0"
+    assert manifest["name"] == "nlpict" and manifest["version"] == "0.2.0"
     # A completely empty package cache proves compilation needs no dependencies.
     with tempfile.TemporaryDirectory(prefix="nlpict-") as directory:
         temp = Path(directory)
@@ -90,6 +90,7 @@ def main():
             ('#attention((1,), ((1,),), ((1,),), stage: "bad")', "attention stage"),
             ('#matrix-grid(((1,), (1, 2)))', "equal lengths"),
             ('#diagram((state("q"),), highlight: (1,))', "selectors must"),
+            ('#network((1, 1), highlight: ("layer/0": "purple"))', "highlight dictionary values must be colors or auto"),
             ('#cbow-data(((1,), (1, 2)))', "context embeddings"),
             ('#embedding-data(("cat", "dog"), ((1,), (2, 3)), "cat")', "one equal-length numeric row"),
             ('#cbow-data(((1,),), pooling: "max")', "mean or sum"),
@@ -160,6 +161,7 @@ def main():
         run(["--root", ROOT, ROOT / "tests/text-structure.typ", temp / "text-structure.svg"])
         run(["--root", ROOT, ROOT / "tests/gru.typ", temp / "gru.svg"])
         run(["--root", ROOT, ROOT / "tests/transformers.typ", temp / "transformers.svg"])
+        run(["--root", ROOT, ROOT / "tests/themes.typ", temp / "themes.svg"])
         print(f"Passed: isolated imports, geometry, NLP calculations, text structure, recurrent cells, transformers and teaching layouts, {len(cases)} invalid-input checks.")
 
 

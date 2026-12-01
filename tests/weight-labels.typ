@@ -1,10 +1,10 @@
 #import "../src/core.typ": node, transition, edge-geometry, add, sub
 #import "../src/weight-labels.typ": layout-weights, overlaps
+#import "../src/themes.typ": classic, minimal, typography
 #set page(width: auto, height: auto)
 
-#context {
-  set text(font: "New Computer Modern Math", size: 11pt)
-  show math.equation: set text(font: "New Computer Modern Math")
+#for t in (classic, minimal) {
+  typography(theme: t, context {
   for (layers, inline) in (((2, 2, 1), true), ((4, 5, 4, 2), true), ((4, 5, 4, 2), false)) {
     let nodes = ()
     let edges = ()
@@ -48,4 +48,5 @@
     }
   }
   [Weight layout checks passed.]
+  })
 }

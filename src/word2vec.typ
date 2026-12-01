@@ -17,7 +17,7 @@
 #let head(hidden-last, head-x, middle, data, weights, vocabulary, digits) = {
   let result = scene(nodes: (
     node("decoder", $op("softmax")(h W_"out")$, at: (head-x, middle),
-      shape: "rect", size: (3.2, 0.9), fill: none),
+      shape: "rect", size: (3.2, 0.9), role: "prediction"),
   ), edges: (transition(hidden-last, "decoder", id: "predict"),))
   if weights == none { return result }
   let w = 0.9
@@ -63,7 +63,7 @@
     node("context/title", [Context], shape: "none", at: (0.9, 0.7)),
     node("embeddings/title", [Shared input embeddings], shape: "none", at: (3 + width / 2, 1.3)),
     node("pool", if pooling == "mean" { $op("mean")$ } else { $sum$ },
-      at: (pool-x, middle), size: (1.1, 1.1)),
+      at: (pool-x, middle), role: "pooling", size: (1.1, 1.1)),
     node("pool/formula", if pooling == "mean" { $h = 1 / #(context-words.len()) sum_i e_(c_i)$ } else { $h = sum_i e_(c_i)$ },
       at: (pool-x + 1, -context-words.len() * 1.5 - 0.7), shape: "none"),
   ))
@@ -72,11 +72,11 @@
     let y = -i * 1.5
     let group = "context/" + str(i)
     result.nodes.push(node(group, [#word], shape: "rect", size: (1.8, 0.7),
-      at: (0.9, y - 0.35), fill: none))
+      at: (0.9, y - 0.35), role: "token"))
     let id = "embeddings/" + str(i)
     let part = if data == none {
       scene(nodes: (node(id + "/0", $e_(c_#i)$, at: (3 + width / 2, y - 0.35),
-        shape: "rect", size: (width, 0.7), fill: none),))
+        shape: "rect", size: (width, 0.7), role: "representation"),))
     } else { vector(embeddings.at(i), id: id, at: (3, y), orientation: "row", cell-size: (0.9, 0.7), digits: digits) }
     let part = (..part, nodes: part.nodes.map(n => (..n, tags: (..n.tags, group))))
     result = combine(result, part)
@@ -87,7 +87,7 @@
   }
   if data == none {
     result.nodes.push(node("hidden/0", $h$, at: (hidden-x + width / 2, middle),
-      shape: "rect", size: (width, 0.7), fill: none))
+      shape: "rect", size: (width, 0.7), role: "representation"))
   } else {
     result = combine(result, vector(data.hidden, id: "hidden", at: (hidden-x, middle + 0.35),
       orientation: "row", cell-size: (0.9, 0.7), label: $h$, digits: digits))
@@ -96,7 +96,7 @@
   let last = "hidden/" + str(if data == none { 0 } else { d - 1 })
   result = combine(result, head(last, head-x, middle, data, output-weights, vocabulary, digits))
   if vocabulary == none {
-    result.nodes.push(node("target", [#target], at: (head-x + 4, middle), shape: "rect", size: (1.8, 0.7), fill: none))
+    result.nodes.push(node("target", [#target], at: (head-x + 4, middle), shape: "rect", size: (1.8, 0.7), role: "token"))
     result.edges.push(transition("decoder", "target", id: "target-edge"))
   } else {
     let index = vocabulary.position(word => word == target)
@@ -122,13 +122,13 @@
   let middle = -(context-words.len() - 1) * 1.2 / 2 - 0.35
   let head-x = 3 + width + 2.3
   let result = scene(nodes: (
-    node("center", [#center], at: (0.9, middle), shape: "rect", size: (1.8, 0.7), fill: none),
+    node("center", [#center], at: (0.9, middle), shape: "rect", size: (1.8, 0.7), role: "token"),
     node("center/title", [Center word], at: (0.9, middle + 0.9), shape: "none"),
   ), edges: (transition("center", "hidden/0", id: "lookup"),))
   let result = result
   if data == none {
     result.nodes.push(node("hidden/0", $h = e_(w_t)$, at: (3 + width / 2, middle),
-      shape: "rect", size: (width, 0.7), fill: none))
+      shape: "rect", size: (width, 0.7), role: "representation"))
   } else {
     result = combine(result, vector(embedding, id: "hidden", at: (3, middle + 0.35),
       orientation: "row", cell-size: (0.9, 0.7), label: $h = e_(w_t)$, digits: digits))
@@ -142,7 +142,7 @@
     let group = "pair/" + str(i)
     let id = "context/" + str(i)
     result.nodes.push(node(id, [#word], at: (target-x, -i * 1.2 - 0.35),
-      shape: "rect", size: (1.8, 0.7), fill: none, tags: (group,)))
+      shape: "rect", size: (1.8, 0.7), role: "token", tags: (group,)))
     let from = if vocabulary == none { "decoder" } else { "probabilities/" + str(vocabulary.position(w => w == word)) }
     if vocabulary != none {
       let word-id = "probabilities/word/" + str(vocabulary.position(w => w == word))

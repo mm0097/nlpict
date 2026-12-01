@@ -16,14 +16,13 @@
     edges: part.edges.map(e => (..e, visible: e.visible and e.at("step", default: 0) <= level)))
 }
 
-// Matrix-side anchors keep arrows centred on entire token matrices, rather
-// than suggesting that a transformation acts on only their first row.
+// Matrix-side anchors sit on the border, centred on the entire token matrix.
 #let panel(values, id, at: (0, 0), label: none, row-labels: none, column-labels: none, digits: 3) = {
   let part = matrix-grid(values, id: id, at: at, label: label, row-labels: row-labels,
     column-labels: column-labels, digits: digits)
   (..part, nodes: (..part.nodes,
-    anchor(id + "/in", (at.at(0) - 0.12, at.at(1) - part.height / 2)),
-    anchor(id + "/out", (at.at(0) + part.width + 0.12, at.at(1) - part.height / 2))))
+    (..anchor(id + "/in", (at.at(0), at.at(1) - part.height / 2)), height-span: (at.at(1) - part.height, at.at(1))),
+    (..anchor(id + "/out", (at.at(0) + part.width, at.at(1) - part.height / 2)), height-span: (at.at(1) - part.height, at.at(1)))))
 }
 
 #let attention-mask-scene(length, kind: "causal", valid-length: auto, prefix-length: 0, tokens: none) = {
@@ -34,15 +33,19 @@
     id: "mask", label: $M$, row-labels: labels, column-labels: labels)
   let nodes = grid.nodes.map(n => {
     let tags = n.tags
+    let role = n.role
     for (i, row) in data.enumerate() {
       for (j, blocked) in row.enumerate() {
-        if n.id == "mask/row/" + str(i) + "/col/" + str(j) { tags += (if blocked { "blocked" } else { "allowed" },) }
+        if n.id == "mask/row/" + str(i) + "/col/" + str(j) {
+          tags += (if blocked { "blocked" } else { "allowed" },)
+          if blocked { role = "mask-blocked" }
+        }
       }
     }
-    (..n, tags: tags)
+    (..n, tags: tags, role: role)
   })
-  nodes.push(node("formula", $A = op("softmax")_"row"(S + M)$,
-    shape: "none", at: (grid.width / 2, -grid.height - 1.1)))
+  nodes.push((..node("formula", $A = op("softmax")_"row"(S + M)$,
+    shape: "none", at: (grid.width / 2, -grid.height - 1.1)), width-span: (0, grid.width)))
   (..grid, nodes: nodes, data: data)
 }
 
@@ -123,9 +126,8 @@
         if n.id == "attention-map/row/" + str(i) + "/col/" + str(j) {
           let blocked = mask != none and mask.at(i).at(j)
           assert(not blocked or weight == 0, message: "nlpict: masked attention map entries must have zero weight")
-          result = (..n, fill: if blocked { rgb("eceff1") } else {
-            rgb(int(calc.round(255 - 80 * weight)), int(calc.round(255 - 40 * weight)), int(calc.round(255 - 25 * weight)))
-          }, body: if show-values { n.body } else { hide(n.body) },
+          result = (..n, role: "attention-cell", fill: auto, encoding: (scale: "attention", value: weight, masked: blocked),
+            body: if show-values { n.body } else { hide(n.body) },
             tags: (..n.tags, "query/" + str(i), "key/" + str(j), if blocked { "masked" } else { "weights" }))
         }
       }
@@ -133,8 +135,8 @@
     result
   })
   part.nodes += (
-    node("axes", [Query rows / key columns], at: (part.width / 2, 2), shape: "none"),
-    node("legend", [White: 0 · blue: 1 · grey: masked], at: (part.width / 2, -part.height - 1), shape: "none"),
+    (..node("axes", [Query rows / key columns], at: (part.width / 2, 2), shape: "none"), width-span: (0, part.width)),
+    (..node("legend", [], at: (part.width / 2, -part.height - 1), shape: "none"), scale-legend: "attention", width-span: (0, part.width)),
   )
   (..part, data: (weights: weights, mask: mask))
 }
@@ -159,7 +161,7 @@
   let edges = ()
   for g in range(kv) {
     let x = (g * group-size + (group-size - 1) / 2) * 3.2
-    nodes.push(node("kv/" + str(g), [$K_#g = #(source.body) W_#g^K$ \ $V_#g = #(source.body) W_#g^V$],
+    nodes.push(node("kv/" + str(g), role: "projection", [$K_#g = #(source.body) W_#g^K$ \ $V_#g = #(source.body) W_#g^V$],
       shape: "rect", at: (x, 0), size: (2.6, 1.2), tags: ("projections", "kv-group/" + str(g))))
   }
   for h in range(heads) {
@@ -167,8 +169,8 @@
     let group = int(calc.floor(h / group-size))
     let tags = ("head/" + str(h), "kv-group/" + str(group))
     nodes += (
-      node("query/" + str(h), $Q_#h = #(query-source.body) W_#h^Q$, shape: "rect", at: (x, 1.8), size: (2.3, 0.8), tags: (..tags, "projections")),
-      (..node("head/" + str(h), if causal { [Masked \ attention #h] } else { [Attention #h] },
+      node("query/" + str(h), role: "projection", $Q_#h = #(query-source.body) W_#h^Q$, shape: "rect", at: (x, 1.8), size: (2.3, 0.8), tags: (..tags, "projections")),
+      (..node("head/" + str(h), role: "attention", if causal { [Masked \ attention #h] } else { [Attention #h] },
         shape: "rect", at: (x, 3.9), size: (2.3, 1), tags: tags), step: 1),
     )
     edges += (
@@ -183,8 +185,8 @@
       else { [Cross-attention: decoder queries, encoder keys and values] }, shape: "none", at: (center, -1.3)),
     node("dimensions", $d_k = d_v = #(int(model-size / heads)) quad h_Q = #heads quad h_(K V) = #kv$,
       shape: "none", at: (center, -2.2)),
-    (..node("concat", [Concatenate heads], shape: "rect", at: (center, 6), size: (3.6, 0.85)), step: 2),
-    (..node("projection", $W^O in RR^(#model-size times #model-size)$, shape: "rect", at: (center, 7.8), size: (3.6, 0.85)), step: 3),
+    (..node("concat", role: "concatenation", [Concatenate heads], shape: "rect", at: (center, 6), size: (3.6, 0.85)), step: 2),
+    (..node("projection", role: "projection", $W^O in RR^(#model-size times #model-size)$, shape: "rect", at: (center, 7.8), size: (3.6, 0.85)), step: 3),
     (..node("result", $Z in RR^(n times #model-size)$, shape: "none", at: (center, 9.3)), step: 3),
   )
   edges += ((..transition("concat", "projection"), step: 3), (..transition("projection", "result"), step: 3))
@@ -206,11 +208,12 @@
     let width = part.result.first().len() * 0.9
     result = combine(result, tagged(panel(part.result, "head/" + str(h), at: (x, 0), label: $Z_#h$, digits: digits), ("answers",)))
     let target = "concat/head/" + str(h)
-    result.nodes.push((..anchor(target, (offset + width / 2, bottom + 0.12), tags: ("head/" + str(h),)),
+    result.nodes.push((..anchor(target, (offset + width / 2, bottom), tags: ("head/" + str(h),)),
       width-span: (offset, offset + width)))
     let lane = bottom + 0.5 + (data.heads.len() - 1 - h) * 1.6 / calc.max(1, data.heads.len() - 1)
     result.edges += (transition("head/" + str(h) + "/out", target,
-      via: ((x + width + 0.12, lane), (offset + width / 2, lane)), tags: ("head/" + str(h), "concat")),)
+      via: ((x + width + 0.35, -inputs.len() * 0.325),
+        (x + width + 0.35, lane), (offset + width / 2, lane)), tags: ("head/" + str(h), "concat")),)
     x += width + 2.3
     offset += width
   }
@@ -282,7 +285,7 @@
     tagged(panel(data.result, "result", at: (output-x, 0), label: $R_p x_p$, digits: digits), ("answers",)),
     scene(edges: (transition("inputs/out", "rotate"), transition("rotate", "result/in"),
       transition("angles/out", "rotate", via: ((rotation-x, angle-y - inputs.len() * 0.325),))), nodes: (
-      node("rotate", [Rotate pairs], shape: "rect", at: (rotation-x, -inputs.len() * 0.325), size: (2.4, 0.9)),
+      node("rotate", role: "projection", [Rotate pairs], shape: "rect", at: (rotation-x, -inputs.len() * 0.325), size: (2.4, 0.9)),
       node("formula", $a' = a cos(theta) - b sin(theta) quad b' = a sin(theta) + b cos(theta)$,
         shape: "none", at: ((output-x + width) / 2, angle-y - inputs.len() * 0.65 - 1.5)),
       node("scope", [RoPE rotates projected Q and K; V is unchanged.], shape: "none", at: ((output-x + width) / 2, angle-y - inputs.len() * 0.65 - 2.6)),
@@ -366,7 +369,7 @@
     panel(weights, "weights", at: (weight-x, 0), label: $W_"vocab"$, column-labels: vocabulary, digits: digits),
     tagged(panel(data.logits.map(x => (x,)), "logits", at: (logits-x, 0), label: $ell$, digits: digits), ("answers",)),
     tagged(panel(data.probabilities.map(x => (x,)), "probabilities", at: (probability-x, 0), label: $p$, digits: digits), ("answers",)),
-    scene(nodes: (node("softmax", [softmax], shape: "rect", at: (logits-x + 2.5, -vocabulary.len() * 0.325), size: (1.7, 0.75)),),
+    scene(nodes: (node("softmax", role: "normalization", [softmax], shape: "rect", at: (logits-x + 2.5, -vocabulary.len() * 0.325), size: (1.7, 0.75)),),
       edges: (transition("hidden/out", "weights/in"), transition("weights/out", "logits/in"),
         transition("logits/out", "softmax"), transition("softmax", "probabilities/in"))))
   for (i, token) in vocabulary.enumerate() {

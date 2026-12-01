@@ -14,3 +14,46 @@
 #import "src/transformers.typ": transformer-block-scene, transformer-block, transformer-scene, transformer, feed-forward-scene, feed-forward, residual-scene, residual-connection, transformer-block-calculation-scene, transformer-block-calculation
 #import "src/generation.typ": teacher-forcing-scene, teacher-forcing, autoregressive-scene, autoregressive, kv-cache-scene, kv-cache
 #import "src/transformer-components.typ": attention-map-scene, attention-map
+
+// Immutable document preset. Dictionary functions use (draw.network)(...).
+#import "src/themes.typ": classic, minimal, theme
+#let themed(value) = {
+  let selected = theme(base: value)
+  (
+    diagram: diagram.with(theme: selected),
+    render: render.with(theme: selected),
+    network: network.with(theme: selected),
+    recurrent: recurrent.with(theme: selected),
+    lstm-cell: lstm-cell.with(theme: selected),
+    embedding-lookup: embedding-lookup.with(theme: selected),
+    attention: attention.with(theme: selected),
+    cbow: cbow.with(theme: selected),
+    skip-gram: skip-gram.with(theme: selected),
+    qkv-projection: qkv-projection.with(theme: selected),
+    attention-calculation: attention-calculation.with(theme: selected),
+    tokenization: tokenization.with(theme: selected),
+    subword-tokenization: subword-tokenization.with(theme: selected),
+    span-annotations: span-annotations.with(theme: selected),
+    dependencies: dependencies.with(theme: selected),
+    gru-cell: gru-cell.with(theme: selected),
+    gru-calculation: gru-calculation.with(theme: selected),
+    attention-mask: attention-mask.with(theme: selected),
+    attention-matrix: attention-matrix.with(theme: selected),
+    multi-head-attention: multi-head-attention.with(theme: selected),
+    multi-head-calculation: multi-head-calculation.with(theme: selected),
+    positional-encoding: positional-encoding.with(theme: selected),
+    rotary-encoding: rotary-encoding.with(theme: selected),
+    normalization: normalization.with(theme: selected),
+    feed-forward-calculation: feed-forward-calculation.with(theme: selected),
+    language-model-head: language-model-head.with(theme: selected),
+    transformer-block: transformer-block.with(theme: selected),
+    transformer: transformer.with(theme: selected),
+    feed-forward: feed-forward.with(theme: selected),
+    residual-connection: residual-connection.with(theme: selected),
+    transformer-block-calculation: transformer-block-calculation.with(theme: selected),
+    teacher-forcing: teacher-forcing.with(theme: selected),
+    autoregressive: autoregressive.with(theme: selected),
+    kv-cache: kv-cache.with(theme: selected),
+    attention-map: attention-map.with(theme: selected),
+  )
+}

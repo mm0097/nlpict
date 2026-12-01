@@ -11,9 +11,9 @@
   let center = upper.width / 2
   let nodes = (
     ..upper.nodes, ..lower.nodes,
-    node("input-caption", [Decoder inputs: shift targets right by one], at: (center, 0.8), shape: "none"),
-    node("decoder", [Causal decoder · all positions in parallel], at: (center, -2.1), shape: "rect", size: (calc.max(5, upper.width), 1)),
-    node("target-caption", [Next-token targets · sum loss over unpadded positions], at: (center, -5.1), shape: "none"),
+    (..node("input-caption", [Decoder inputs: shift targets right by one], at: (center, 0.8), shape: "none"), width-span: (0, upper.width)),
+    (..node("decoder", role: "transformer-stack", [Causal decoder · all positions in parallel], at: (center, -2.1), shape: "rect", size: (calc.max(5, upper.width), 1)), width-span: (0, upper.width)),
+    (..node("target-caption", [Next-token targets · sum loss over unpadded positions], at: (center, -5.1), shape: "none"), width-span: (0, upper.width)),
   )
   let edges = ()
   for i in range(targets.len()) {
@@ -41,8 +41,8 @@
     let last = "step/" + str(i) + "/prefix/" + str(prefix.len() - 1)
     result = combine(result, row)
     result.nodes += (
-      node(decoder, [Causal decoder], at: (decoder-x, y - 0.35), shape: "rect", size: (2.5, 0.8), tags: ("step/" + str(i),)),
-      node(output, [#token], at: (output-x, y - 0.35), shape: "rect", size: (1.6, 0.8), tags: ("step/" + str(i), "generated")),
+      node(decoder, role: "transformer-stack", [Causal decoder], at: (decoder-x, y - 0.35), shape: "rect", size: (2.5, 0.8), tags: ("step/" + str(i),)),
+      node(output, role: "token-block", [#token], at: (output-x, y - 0.35), shape: "rect", size: (1.6, 0.8), tags: ("step/" + str(i), "generated")),
       node("step/" + str(i) + "/caption", [Step #(i + 1)], at: (-1.3, y - 0.35), shape: "none"),
     )
     result.edges += (transition(last, decoder, tags: ("step/" + str(i),)),
@@ -71,15 +71,15 @@
   let length = tokens.len()
   let total = length + if decode { 1 } else { 0 }
   let nodes = (
-    node("inputs", if decode { [Newest \ token only] } else { [Full prompt] }, at: (0, 0), shape: "rect", size: (2.5, 1), tags: ("new",)),
-    node("query", if decode { $q_t$ } else { $Q_"prompt"$ }, at: (3.5, 1.4), shape: "rect", size: (2, 0.9), tags: ("query", "new")),
-    node("new-key", if decode { $k_t$ } else { $K_"prompt"$ }, at: (3.5, 0), shape: "rect", size: (2, 0.9), tags: ("new",)),
-    node("new-value", if decode { $v_t$ } else { $V_"prompt"$ }, at: (3.5, -1.4), shape: "rect", size: (2, 0.9), tags: ("new",)),
-    (..node("cached-keys", $K_"past"$, at: (7, 1), shape: "rect", size: (2.4, 0.9), tags: ("cached",)), visible: decode),
-    (..node("cached-values", $V_"past"$, at: (7, -2.7), shape: "rect", size: (2.4, 0.9), tags: ("cached",)), visible: decode),
-    node("keys", if decode { $[K_"past"; k_t]$ } else { [Write K cache] }, at: (10.5, 0), shape: "rect", size: (2.5, 0.9), tags: ("append", "cached")),
-    node("values", if decode { $[V_"past"; v_t]$ } else { [Write V cache] }, at: (10.5, -1.4), shape: "rect", size: (2.5, 0.9), tags: ("append", "cached")),
-    node("attention", if decode { [One-query \ attention] } else { [Causal prompt \ attention] }, at: (14, -0.5), shape: "rect", size: (2.5, 1.2)),
+    node("inputs", role: "token-block", if decode { [Newest \ token only] } else { [Full prompt] }, at: (0, 0), shape: "rect", size: (2.5, 1), tags: ("new",)),
+    node("query", role: "projection", if decode { $q_t$ } else { $Q_"prompt"$ }, at: (3.5, 1.4), shape: "rect", size: (2, 0.9), tags: ("query", "new")),
+    node("new-key", role: "projection", if decode { $k_t$ } else { $K_"prompt"$ }, at: (3.5, 0), shape: "rect", size: (2, 0.9), tags: ("new",)),
+    node("new-value", role: "projection", if decode { $v_t$ } else { $V_"prompt"$ }, at: (3.5, -1.4), shape: "rect", size: (2, 0.9), tags: ("new",)),
+    (..node("cached-keys", role: "cache", $K_"past"$, at: (7, 1), shape: "rect", size: (2.4, 0.9), tags: ("cached",)), visible: decode),
+    (..node("cached-values", role: "cache", $V_"past"$, at: (7, -2.7), shape: "rect", size: (2.4, 0.9), tags: ("cached",)), visible: decode),
+    node("keys", role: "cache", if decode { $[K_"past"; k_t]$ } else { [Write K cache] }, at: (10.5, 0), shape: "rect", size: (2.5, 0.9), tags: ("append", "cached")),
+    node("values", role: "cache", if decode { $[V_"past"; v_t]$ } else { [Write V cache] }, at: (10.5, -1.4), shape: "rect", size: (2.5, 0.9), tags: ("append", "cached")),
+    node("attention", role: "attention", if decode { [One-query \ attention] } else { [Causal prompt \ attention] }, at: (14, -0.5), shape: "rect", size: (2.5, 1.2)),
     node("result", if decode { $z_t$ } else { $Z_"prompt"$ }, at: (17, -0.5), shape: "none"),
     node("layer", [Layer #layer · #phase], at: (7, 2.4), shape: "none"),
     node("shape", $K,V: (#kv-heads, #total, #head-size)$, at: (8, -3.7), shape: "none", tags: ("cached",)),

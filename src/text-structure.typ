@@ -21,7 +21,7 @@
   let data = tokenization-data(source, tokens, offsets: offsets)
   assert(numeric(char-width) and char-width >= 0.3, message: "nlpict: char-width must be at least 0.3")
   let result = scene(nodes: (
-    node("source/title", [Source characters · dots mark whitespace], shape: "none", at: (data.characters.len() * char-width / 2, 0.85)),
+    (..node("source/title", [Source characters · dots mark whitespace], shape: "none", at: (data.characters.len() * char-width / 2, 0.85)), width-span: (0, data.characters.len() * char-width)),
   ))
   let offset-lanes = ()
   for (i, character) in data.characters.enumerate() {
@@ -31,8 +31,7 @@
     }
     if character.trim() == "" { tags += ("whitespace",) }
     result.nodes.push(node("source/" + str(i), if character.trim() == "" { [·] } else { [#character] },
-      at: ((i + 0.5) * char-width, -0.3), size: (char-width, 0.6), shape: "rect", fill: none,
-      stroke: 0.45pt + rgb("aeb6bc"), tags: tags))
+      at: ((i + 0.5) * char-width, -0.3), size: (char-width, 0.6), shape: "rect", role: "character", tags: tags))
   }
   for (i, pair) in data.offsets.enumerate() {
     let group = "token/" + str(i)
@@ -51,9 +50,9 @@
       anchor(id + "/rb", (right, -0.95), tags: (group,)), anchor(id + "/rt", (right, -0.7), tags: (group,)),
       anchor(id + "/middle", (middle, -0.95), tags: (group,)),
       node("tokens/" + str(i), [#(tokens.at(i))], at: (middle, -2), shape: "rect",
-        size: (right - left, 0.7), fill: none, tags: (group,)),
-      node("offsets/" + str(i), [\[#(pair.at(0)), #(pair.at(1)))], at: (middle, -2.9 - lane * 0.7),
-        shape: "none", tags: (group,), visible: show-offsets),
+        size: (right - left, 0.7), role: "token", tags: (group,)),
+      (..node("offsets/" + str(i), [\[#(pair.at(0)), #(pair.at(1)))], at: (middle, -2.9 - lane * 0.7),
+        shape: "none", tags: (group,), visible: show-offsets), label-lanes: "offsets"),
     )
     result.edges += (
       transition(id + "/lt", id + "/lb", arrow: false, id: id + "/left", tags: (group,)),
@@ -80,7 +79,7 @@
     let middle = left + width / 2
     let group = "word/" + str(i)
     result.nodes.push(node("words/" + str(i), [#word], at: (middle, -0.35), shape: "rect",
-      size: (calc.min(width, calc.max(word-width(word), width * 0.7)), 0.7), fill: none, tags: (group,)))
+      size: (calc.min(width, calc.max(word-width(word), width * 0.7)), 0.7), role: "token", tags: (group,)))
     let cursor = left + (width - part-width) / 2
     for (j, piece) in pieces.at(i).enumerate() {
       let index = data.ranges.at(i).at(0) + j
@@ -88,7 +87,7 @@
       let center = cursor + part-widths.at(j) / 2
       let tags = (group, "piece/" + str(i) + "/" + str(j))
       result.nodes += (
-        node(id, [#piece], at: (center, -2.2), shape: "rect", size: (part-widths.at(j), 0.7), fill: none, tags: tags),
+        node(id, [#piece], at: (center, -2.2), shape: "rect", size: (part-widths.at(j), 0.7), role: "token", tags: tags),
         node("indices/" + str(index), [#index], at: (center, -3.1), shape: "none", tags: tags, visible: show-indices),
       )
       result.edges.push(transition("words/" + str(i), id, id: "alignment/" + str(index), tags: tags))
@@ -97,8 +96,8 @@
     left += width + 0.65
   }
   result.nodes += (
-    node("words/title", [Words], shape: "none", at: ((left - 0.65) / 2, 0.9)),
-    node("pieces/title", [Subword pieces], shape: "none", at: ((left - 0.65) / 2, -4.1)),
+    (..node("words/title", [Words], shape: "none", at: ((left - 0.65) / 2, 0.9)), width-span: (0, left - 0.65)),
+    (..node("pieces/title", [Subword pieces], shape: "none", at: ((left - 0.65) / 2, -4.1)), width-span: (0, left - 0.65)),
   )
   (..result, data: data)
 }
@@ -106,6 +105,7 @@
 #let subword-tokenization(words, pieces, show-indices: true, ..style) = render(subword-scene(words, pieces, show-indices: show-indices), ..style)
 
 #let span-scene(tokens, spans, bio: auto, widths: auto, gap: 0.3) = {
+  let auto-width = widths == auto
   let data = span-data(tokens, spans, bio: bio)
   let widths = if widths == auto and data.bio != none {
     tokens.enumerate().map(((i, token)) => calc.max(word-width(token), word-width(data.bio.at(i))))
@@ -115,11 +115,11 @@
   for (i, token) in tokens.enumerate() {
     let box = layout.boxes.at(i)
     let tags = ("token/" + str(i), ..data.spans.filter(s => s.start <= i and i < s.end).map(s => "spans/" + s.id))
-    result.nodes.push(node("tokens/" + str(i), [#token], at: (box.center, -0.35), shape: "rect",
-      size: (box.width, 0.7), fill: none, tags: tags))
+    result.nodes.push((..node("tokens/" + str(i), [#token], at: (box.center, -0.35), shape: "rect",
+      size: (box.width, 0.7), role: "token", tags: tags), auto-width: if auto-width { auto } else { false }))
     if data.bio != none {
-      result.nodes.push(node("bio/" + str(i), [#(data.bio.at(i))], at: (box.center, -1.5),
-        shape: "rect", size: (box.width, 0.65), fill: none, tags: tags))
+      result.nodes.push((..node("bio/" + str(i), [#(data.bio.at(i))], at: (box.center, -1.5),
+        shape: "rect", size: (box.width, 0.65), role: "token", tags: tags), auto-width: if auto-width { auto } else { false }))
     }
   }
   for s in data.spans {
@@ -130,8 +130,8 @@
     result.nodes += (
       anchor(id + "/lt", (left, y)), anchor(id + "/lb", (left, 0.15)),
       anchor(id + "/rt", (right, y)), anchor(id + "/rb", (right, 0.15)),
-      node(id + "/label", [#(s.label)], at: ((left + right) / 2, y + 0.45),
-        shape: "rect", size: (right - left, 0.55), fill: none, stroke: none, tags: ("span-labels",)),
+      (..node(id + "/label", [#(s.label)], at: ((left + right) / 2, y + 0.45),
+        shape: "rect", size: (right - left, 0.55), role: "annotation", tags: ("span-labels",)), width-span: (left, right)),
     )
     result.edges += (
       transition(id + "/lb", id + "/lt", arrow: false, id: id + "/left"),
@@ -145,6 +145,7 @@
 #let span-annotations(tokens, spans, bio: auto, widths: auto, gap: 0.3, ..style) = render(span-scene(tokens, spans, bio: bio, widths: widths, gap: gap), ..style)
 
 #let dependency-scene(tokens, heads, relations, pos: none, widths: auto, gap: 0.45, arc-rise: 0.55) = {
+  let auto-width = widths == auto
   let data = dependency-data(tokens, heads, relations)
   let layout = word-layout(tokens, widths: widths, gap: gap)
   assert(pos == none or (valid-tokens(pos) and pos.len() == tokens.len()), message: "nlpict: one POS label per token required")
@@ -159,7 +160,7 @@
     ))
     if i == data.root { incidents.push((dependent: i, other: i, role: "to")) }
     let tags = ("token/" + str(i), ..incidents.map(a => "arc/" + str(a.dependent)))
-    result.nodes.push(node("tokens/" + str(i), [#token], at: (box.center, -0.35), shape: "rect", size: (box.width, 0.7), fill: none, tags: tags))
+    result.nodes.push(node("tokens/" + str(i), [#token], at: (box.center, -0.35), shape: "rect", size: (box.width, 0.7), role: "token", auto-width: if auto-width { auto } else { false }, tags: tags))
     if pos != none {
       result.nodes.push(node("pos/" + str(i), [#(pos.at(i))], at: (box.center, -1.25), shape: "none", tags: tags))
     }
@@ -202,9 +203,9 @@
   }
   let root-id = "arc/" + str(data.root)
   let root-x = ports.at(root-id + "/to").at(0)
-  result.nodes.push(node("root", [ROOT], at: (root-x, maximum + 1), shape: "none", tags: (root-id,)))
+  result.nodes.push((..node("root", [ROOT], at: (root-x, maximum + 1), shape: "none", tags: (root-id,)), dependency-root: true))
   result.edges.push(transition("root", root-id + "/to", body: [#(relations.at(data.root))], id: root-id,
-    label-position: 0.15, label-offset: (0.45, 0), tags: ("relations", "token/" + str(data.root))))
+    label-position: 0.15, label-offset: (0.45, 0), label-gap: 2pt, tags: ("relations", "token/" + str(data.root))))
   // Transparent labels need clear space above their own arc and away from
   // other arcs. Search along each curve after all arch heights are known.
   let samples = ()
@@ -236,7 +237,9 @@
       } else { e })
     }
   }
-  (..result, data: data)
+  (..result, edges: result.edges.map(e => if e.bend == 0 { e } else {
+    (..e, nested: data.projective, measured-label: true)
+  }), data: data)
 }
 
 #let dependencies(tokens, heads, relations, pos: none, widths: auto, gap: 0.45, arc-rise: 0.55, ..style) = {

@@ -1,14 +1,15 @@
 #import "../lib.typ" as np
-#import "palette.typ": palette
+#let version = toml("../typst.toml").package.version
+#let draw = np.themed(sys.inputs.at("theme", default: "minimal"))
 
 #set document(
   title: "nlpict - Educational NLP diagrams in Typst",
   author: "Jan Michel",
   description: "An executable catalogue of NLP teaching diagrams, highlighting, exercises, and numerical calculations.",
 )
-#let accent = palette.blue
-#let ink = palette.grey.dark
-#let muted = palette.grey.medium
+#let accent = rgb("333333")
+#let ink = rgb("333333")
+#let muted = rgb("333333")
 #set page(
   paper: "a4",
   margin: (left: 17mm, right: 17mm, top: 17mm, bottom: 18mm),
@@ -17,8 +18,11 @@
     #h(1fr)#text(size: 8pt, fill: muted)[Educational NLP diagrams in Typst]
   ],
   footer: context [
-    #text(size: 8pt, fill: muted)[Catalogue · 0.1.0]
-    #h(1fr)#text(size: 8pt, fill: muted)[#counter(page).display("01") / #counter(page).final().first()]
+    #text(size: 8pt, fill: muted)[Catalogue · #version]
+    #h(1fr)#text(
+      size: 8pt,
+      fill: muted,
+    )[#counter(page).display(n => if n < 10 { "0" + str(n) } else { str(n) }) / #counter(page).final().first()]
   ],
 )
 #set text(font: "Helvetica", size: 10pt, fill: ink)
@@ -36,53 +40,53 @@
   state: np.state,
   transition: np.transition,
   enclosure: np.enclosure,
-  diagram: np.diagram,
+  diagram: draw.diagram,
   scene: np.scene,
   combine: np.combine,
-  render: np.render,
+  render: draw.render,
   token-row: np.token-row,
   vector: np.vector,
   matrix-grid: np.matrix-grid,
-  tokenization: np.tokenization,
-  subword-tokenization: np.subword-tokenization,
+  tokenization: draw.tokenization,
+  subword-tokenization: draw.subword-tokenization,
   span: np.span,
-  span-annotations: np.span-annotations,
+  span-annotations: draw.span-annotations,
   bio-tags: np.bio-tags,
   bio-spans: np.bio-spans,
-  dependencies: np.dependencies,
-  embedding-lookup: np.embedding-lookup,
-  cbow: np.cbow,
-  skip-gram: np.skip-gram,
-  network: np.network,
-  recurrent: np.recurrent,
-  lstm-cell: np.lstm-cell,
-  gru-cell: np.gru-cell,
-  gru-calculation: np.gru-calculation,
-  qkv-projection: np.qkv-projection,
-  attention: np.attention,
-  attention-calculation: np.attention-calculation,
-  transformer: np.transformer,
-  transformer-block: np.transformer-block,
-  multi-head-attention: np.multi-head-attention,
-  multi-head-calculation: np.multi-head-calculation,
-  attention-matrix: np.attention-matrix,
-  attention-mask: np.attention-mask,
-  positional-encoding: np.positional-encoding,
-  rotary-encoding: np.rotary-encoding,
-  feed-forward: np.feed-forward,
-  feed-forward-calculation: np.feed-forward-calculation,
-  normalization: np.normalization,
-  transformer-block-calculation: np.transformer-block-calculation,
-  teacher-forcing: np.teacher-forcing,
-  autoregressive: np.autoregressive,
-  kv-cache: np.kv-cache,
-  language-model-head: np.language-model-head,
-  residual-connection: np.residual-connection,
+  dependencies: draw.dependencies,
+  embedding-lookup: draw.embedding-lookup,
+  cbow: draw.cbow,
+  skip-gram: draw.skip-gram,
+  network: draw.network,
+  recurrent: draw.recurrent,
+  lstm-cell: draw.lstm-cell,
+  gru-cell: draw.gru-cell,
+  gru-calculation: draw.gru-calculation,
+  qkv-projection: draw.qkv-projection,
+  attention: draw.attention,
+  attention-calculation: draw.attention-calculation,
+  transformer: draw.transformer,
+  transformer-block: draw.transformer-block,
+  multi-head-attention: draw.multi-head-attention,
+  multi-head-calculation: draw.multi-head-calculation,
+  attention-matrix: draw.attention-matrix,
+  attention-mask: draw.attention-mask,
+  positional-encoding: draw.positional-encoding,
+  rotary-encoding: draw.rotary-encoding,
+  feed-forward: draw.feed-forward,
+  feed-forward-calculation: draw.feed-forward-calculation,
+  normalization: draw.normalization,
+  transformer-block-calculation: draw.transformer-block-calculation,
+  teacher-forcing: draw.teacher-forcing,
+  autoregressive: draw.autoregressive,
+  kv-cache: draw.kv-cache,
+  language-model-head: draw.language-model-head,
+  residual-connection: draw.residual-connection,
   attention-matrix-data: np.attention-matrix-data,
-  attention-map: np.attention-map,
+  attention-map: draw.attention-map,
 )
 
-#let code(source) = block(width: 100%, fill: palette.grey.light, radius: 3pt, inset: (x: 8pt, y: 6pt), raw(
+#let code(source) = block(width: 100%, fill: rgb("f7f7f7"), radius: 3pt, inset: (x: 8pt, y: 6pt), raw(
   source,
   lang: "typst",
   block: true,
@@ -134,7 +138,7 @@
 #heading(level: 1, text(size: 54pt, fill: accent)[nlpict]) <start>
 #text(font: "Helvetica", size: 20pt)[Educational NLP diagrams in Typst]
 #v(5pt)
-#text(size: 9pt, fill: muted)[Executable catalogue · version 0.1.0 · November 2026 · Jan Michel]
+#text(size: 9pt, fill: muted)[Executable catalogue · version #version · November 2026 · Jan Michel]
 
 Write tokens, matrices, dependency heads, or layer sizes. The teaching helpers
 place the diagram for you. Select the part to explain, reveal a calculation, or
@@ -147,14 +151,16 @@ leave answers blank for an exercise.
 
 #heading(level: 2)[One visual language for teaching]
 #grid(
-  columns: (1fr, 1fr), column-gutter: 12pt, row-gutter: 6pt,
+  columns: (1fr, 1fr),
+  column-gutter: 12pt,
+  row-gutter: 6pt,
   [#link(<controls>)[Highlight, dim, blank, compose]], [#link(<text>)[Text and annotations]],
   [#link(<representations>)[Embeddings and Word2Vec]], [#link(<networks>)[Networks and recurrent cells]],
   [#link(<qkv>)[Q/K/V and attention]], [#link(<transformer-overview>)[Transformers and their components]],
   [#link(<generation>)[Training, generation, and caching]], [#link(<custom>)[Custom diagrams and data helpers]],
 )
 #v(8pt)
-#note[Native Typst vectors, a shared math font inside diagrams, transparent annotations, and no
+#note[Native Typst vectors, theme-controlled text and math typography, transparent annotations, and no
   external drawing dependency. Every figure in this catalogue is generated by its
   displayed code. Parameters and annotations are supplied by the author.]
 
@@ -257,8 +263,7 @@ leave answers blank for an exercise.
 #example("large", height: 9.0cm)
 #note[Weights are indexed by connection layer, target neuron, then source neuron.
   Inline weight boxes sit on their edges. Automatic spacing widens crowded labelled
-  layers. The full 48-weight stress example is in `examples/large-mlp.typ`; other
-  edges can still cross weight boxes in dense networks.]
+  layers. Other edges can still cross weight boxes in dense networks.]
 
 #chapter("recurrent", "Recurrent models, folded into helpers", [
   Describe time steps once. Use the same renderer for vanilla RNN or LSTM sequences,
@@ -344,7 +349,7 @@ leave answers blank for an exercise.
 )
 #v(4pt)
 #text(size: 8pt, fill: muted)[Further details: package `README.md`; runnable snippets in
-  `docs/examples/`; full galleries in `examples/`. GRU convention reference:
+  `docs/examples/`. GRU convention reference:
   #link("https://docs.pytorch.org/docs/stable/generated/torch.nn.GRU.html")[PyTorch GRU documentation].]
 
 #chapter("transformer-overview", "The transformer, from tokens to predictions", [
@@ -360,7 +365,9 @@ leave answers blank for an exercise.
   Choose the model family and its position and normalization conventions. The
   decoder-only example uses a final RMSNorm and applies RoPE inside attention.
 ])
-#grid(columns: (1fr, 1fr), column-gutter: 16pt,
+#grid(
+  columns: (1fr, 1fr),
+  column-gutter: 16pt,
   [#heading(level: 2)[Bidirectional encoder]
     #example("transformer-encoder", height: 12.2cm)],
   [#heading(level: 2)[Causal decoder]
@@ -374,7 +381,9 @@ leave answers blank for an exercise.
   Pre-norm and post-norm are different computations. Every bypass branches before
   its sublayer and joins the addition; normalization stays on the correct path.
 ])
-#grid(columns: (1fr, 1fr), column-gutter: 16pt,
+#grid(
+  columns: (1fr, 1fr),
+  column-gutter: 16pt,
   [#heading(level: 2)[Post-norm encoder]
     #example("block-post", height: 11.8cm)],
   [#heading(level: 2)[Pre-norm causal block]
@@ -426,7 +435,9 @@ leave answers blank for an exercise.
   Zero keeps a score; negative infinity blocks it before softmax. Mask rows are
   queries and columns are keys. Padding masks prevent reading padded keys.
 ])
-#grid(columns: (1fr, 1fr), column-gutter: 16pt,
+#grid(
+  columns: (1fr, 1fr),
+  column-gutter: 16pt,
   [#heading(level: 2)[Causal]
     #example("causal-mask", height: 4.7cm)],
   [#heading(level: 2)[Padding]
